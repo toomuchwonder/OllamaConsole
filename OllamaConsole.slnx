@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Ollama.Client/Ollama.Client.csproj" />
+  <Project Path="OllamaConsole/OllamaConsole.csproj" />
+</Solution>

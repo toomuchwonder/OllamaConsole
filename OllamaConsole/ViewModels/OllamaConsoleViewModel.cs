@@ -1,0 +1,255 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Ollama.Client.Interfaces;
+using Ollama.Client.Models.Chat;
+using Ollama.Client.Models.Tags;
+using OllamaConsole.Models;
+using System.Collections.ObjectModel;
+using System.Net.Http;
+using System.Windows.Input;
+
+namespace OllamaConsole.ViewModels
+{
+    public partial class OllamaConsoleViewModel : ObservableObject
+    {
+        public OllamaConsoleViewModel(IOllamaClient ollamaClient)
+        {
+            _ollamaClient = ollamaClient ?? throw new ArgumentNullException(nameof(ollamaClient));
+            _ollamaClient.ChatChunkReceived += StreamedChatChunkReceived;
+            Timeout = _ollamaClient.TimeoutSeconds;
+            Host = _ollamaClient.Host;
+            Port = _ollamaClient.Port;
+
+            ChatCommand = new RelayCommand(Chat);
+            StartupCommand = new AsyncRelayCommand(Startup);
+        }
+
+        private async Task Startup()
+        {
+            await LoadModels();
+        }
+
+        private async Task LoadModels()
+        {
+            CancellationTokenSource cancellationTokenSource = new();
+            OllamaTagsResponse? models = await _ollamaClient.GetModels(cancellationTokenSource.Token);
+            if (models == null || models.Models == null)
+            {
+                return;
+            }
+            Models.Clear();
+            foreach (var model in models.Models)
+            {
+                if (model != null && !string.IsNullOrEmpty(model.Name))
+                {
+                    Models.Add(new ()
+                    {
+                        Model = model.Model,
+                        Name = model.Name,
+                        ModifiedDate = model.ModifiedAt,
+                        Size = model.Size,
+                        ParameterSize = model.Details?.ParameterSize ?? string.Empty,
+                        QuantizationLevel = model.Details?.QuantizationLevel ?? string.Empty
+                    });
+                }
+            }
+        }
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(Ready))]
+        public partial ObservableCollection<OllamaModel> Models { get; set; } = new();
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(Ready))]
+        public partial OllamaModel? SelectedModel { get; set; }
+
+        [ObservableProperty]
+        public partial ObservableCollection<ChatMessage> Messages { get; set;  } = new();
+
+        [ObservableProperty]
+        public partial string InputText { get; set; } = string.Empty;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(Ready))]
+        public partial bool Busy { get; private set; }
+
+        [ObservableProperty]
+        public partial string Host { get; set; }
+
+        partial void OnHostChanged(string value)
+        {
+            _ollamaClient.Host = value;
+        }
+
+        [ObservableProperty]
+        public partial int Port { get; set; }
+
+        partial void OnPortChanged(int value)
+        {
+            _ollamaClient.Port = value;
+        }
+
+        [ObservableProperty]
+        public partial int Timeout { get; set; }
+
+        partial void OnTimeoutChanged(int value)
+        {
+            _ollamaClient.TimeoutSeconds = value;
+        }
+
+        public bool Ready => !Busy && (Models.Count > 0) && (SelectedModel != null);
+
+        public ICommand StartupCommand { get; }
+        public ICommand ChatCommand { get; }
+
+        private readonly IOllamaClient _ollamaClient;
+
+        private string MessageRoleToString(MessageRole role)
+        {
+            switch (role)
+            {
+                case OllamaConsole.Models.MessageRole.User:
+                    return "user";
+                case OllamaConsole.Models.MessageRole.System:
+                    return "system";
+                case OllamaConsole.Models.MessageRole.Assistant:
+                    return "assistant";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        private IEnumerable<OllamaChatMessage> BuildChatMessages()
+        {
+            IList<OllamaChatMessage> messages = Messages.Where(m => m.Role != OllamaConsole.Models.MessageRole.Error) .Select((message, index) => new OllamaChatMessage
+            {
+                Role = MessageRoleToString(message.Role),
+                Content = message?.Content ?? string.Empty
+            }).ToList();
+
+            messages.Add(new Ollama.Client.Models.Chat.OllamaChatMessage
+            {
+                Role = MessageRoleToString(MessageRole.User),
+                Content = InputText
+            });
+
+            return messages;
+        }
+
+        private ChatMessage? _streamingUserMessage;
+        private ChatMessage? _streamingAssistantMessage;
+
+        private async void Chat()
+        {
+            if (SelectedModel == null)
+            {
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(InputText))
+            {
+                return;
+            }
+
+            try
+            {
+                Busy = true;
+
+                OllamaChatRequest chatRequest = new OllamaChatRequest
+                {
+                    Model = SelectedModel?.Model ?? string.Empty,
+                    Messages = BuildChatMessages(),
+                    Stream = false,
+                    KeepAlive = "0",
+                    Options = new()
+                    {
+                    }
+                };
+
+                CancellationTokenSource cancellationTokenSource = new ();
+
+                _streamingUserMessage = new ChatMessage { Role = MessageRole.User, Content = InputText, CreatedAt = DateTime.Now };
+                Messages.Add(_streamingUserMessage);
+
+                _streamingAssistantMessage = new ChatMessage { Role = MessageRole.Assistant, Content = string.Empty, CreatedAt = DateTime.Now };
+
+                OllamaChatChunk? response = await _ollamaClient.StreamChat(chatRequest, cancellationTokenSource.Token);
+
+                if (response == null)
+                {
+                    return;
+                }
+
+                _streamingAssistantMessage.CreatedAt = response.CreatedAt;
+                _streamingAssistantMessage.LoadDuration = response.LoadDuration;
+                _streamingAssistantMessage.PromptEvalDuration = response.PromptEvalDuration;
+                _streamingAssistantMessage.EvalDuration = response.EvalDuration;
+                _streamingAssistantMessage.TotalDuration = response.TotalDuration;
+                _streamingAssistantMessage.EvalCount = response.EvalCount;
+
+                InputText = string.Empty;
+            }
+            catch (TaskCanceledException ex)
+            {
+                RemoveLastMessageAndResponseIfEmpty();
+
+                Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = ex.Message, CreatedAt = DateTime.Now });
+            }
+            catch (HttpRequestException ex)
+            {
+                RemoveLastMessageAndResponseIfEmpty();
+
+                Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = ex.Message, CreatedAt = DateTime.Now });
+            }
+            finally
+            {
+                Busy = false;
+                _streamingUserMessage = null;
+                _streamingAssistantMessage = null;
+            }
+        }
+
+        private void RemoveLastMessageAndResponseIfEmpty()
+        {
+            if ((_streamingAssistantMessage != null) && Messages.Contains(_streamingAssistantMessage) && string.IsNullOrEmpty(_streamingAssistantMessage.Content))
+            {
+                if ((_streamingUserMessage!= null) && Messages.Contains(_streamingUserMessage))
+                {
+                    Messages.Remove(_streamingUserMessage);
+                }
+                Messages.Remove(_streamingAssistantMessage);
+            }
+            else if ((_streamingUserMessage != null) && !Messages.Contains(_streamingUserMessage))
+            {
+                if ((_streamingUserMessage != null) && Messages.Contains(_streamingUserMessage))
+                {
+                    Messages.Remove(_streamingUserMessage);
+                }
+            }
+        }
+
+        private void StreamedChatChunkReceived(object? sender, OllamaChatChunk chunk)
+        {
+            if (chunk == null)
+            {
+                return;
+            }
+            if (!string.IsNullOrEmpty(chunk.Error))
+            {
+                Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = chunk.Error });
+                return;
+            }
+            if ((chunk.Message != null) && !string.IsNullOrEmpty(chunk.Message.Content))
+            {
+                if (_streamingAssistantMessage != null)
+                {
+                    _streamingAssistantMessage.Content += chunk.Message.Content;
+
+                    if (!Messages.Contains(_streamingAssistantMessage))
+                    {
+                        Messages.Add(_streamingAssistantMessage);
+                    }
+                }
+            }
+        }
+    }
+}
