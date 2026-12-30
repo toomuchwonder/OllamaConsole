@@ -1,7 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Text;
 using System.Windows;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace OllamaConsole.Models
@@ -23,18 +23,17 @@ namespace OllamaConsole.Models
             get 
             {
                 const long nsInMS = 1000 * 1000;
-                if (Role == MessageRole.Assistant)
-                {
-                    return $"Created at {CreatedAt}\r\nLoad Duration: {LoadDuration / nsInMS} ms\r\n"
-                         + $"Prompt Eval Duration: {PromptEvalDuration / nsInMS} ms\r\n"
-                         + $"Eval Duration: {EvalDuration / nsInMS} ms\r\n"
-                         + $"Total Duration: {TotalDuration / nsInMS} ms\r\n"
-                         + $"Eval Count: {EvalCount}";
-                }
-                else
-                {
-                    return $"Created at {CreatedAt}\r\nLoad Duration: {LoadDuration / nsInMS} ms";
-                }
+
+                StringBuilder builder = new();
+
+                builder.Append($"Created at {CreatedAt}\r\n");
+                if (LoadDuration is not null) builder.Append($"Load Duration: {LoadDuration / nsInMS} ms\r\n");
+                if (PromptEvalDuration is not null) builder.Append($"Prompt Eval Duration: {PromptEvalDuration / nsInMS} ms\r\n");
+                if (EvalDuration is not null) builder.Append($"Eval Duration: {EvalDuration / nsInMS} ms\r\n");
+                if (TotalDuration is not null) builder.Append($"Total Duration: {TotalDuration / nsInMS} ms\r\n");
+                if (EvalCount is not null) builder.Append($"Eval Count: {EvalCount}");
+
+                return builder.ToString();
             }
         }
 
@@ -56,7 +55,6 @@ namespace OllamaConsole.Models
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(Summary))]
         public partial int? EvalCount { get; set; }
-
 
         public ICommand CopyCommand { get; }
 
