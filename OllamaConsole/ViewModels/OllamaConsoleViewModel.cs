@@ -173,10 +173,15 @@ namespace OllamaConsole.ViewModels
                 _streamingAssistantMessage = new ChatMessage { Role = MessageRole.Assistant, Content = string.Empty, CreatedAt = DateTime.Now };
 
                 OllamaChatChunk? response = await _ollamaClient.StreamChat(chatRequest, cancellationTokenSource.Token);
-
+               
                 if (response == null)
                 {
                     return;
+                }
+
+                if (!Messages.Contains(_streamingAssistantMessage))
+                {
+                    Messages.Add(_streamingAssistantMessage);
                 }
 
                 _streamingAssistantMessage.CreatedAt = response.CreatedAt;
@@ -187,21 +192,27 @@ namespace OllamaConsole.ViewModels
                 _streamingAssistantMessage.EvalCount = response.EvalCount;
 
                 InputText = string.Empty;
+
+                // TODO - Deal with a successful completion but no content.
+                // Remove both messages?
+                // Add the assistant message with placeholder <No content>?
             }
             catch (TaskCanceledException ex)
             {
-                RemoveLastMessageAndResponseIfEmpty();
-
                 Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = ex.Message, CreatedAt = DateTime.Now });
             }
             catch (HttpRequestException ex)
             {
-                RemoveLastMessageAndResponseIfEmpty();
-
+                Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = ex.Message, CreatedAt = DateTime.Now });
+            }
+            catch (HttpIOException ex)
+            {
                 Messages.Add(new ChatMessage { Role = MessageRole.Error, Content = ex.Message, CreatedAt = DateTime.Now });
             }
             finally
             {
+                RemoveLastMessageAndResponseIfEmpty();
+
                 Busy = false;
                 _streamingUserMessage = null;
                 _streamingAssistantMessage = null;
@@ -212,14 +223,18 @@ namespace OllamaConsole.ViewModels
         {
             if ((_streamingAssistantMessage != null) && Messages.Contains(_streamingAssistantMessage) && string.IsNullOrEmpty(_streamingAssistantMessage.Content))
             {
+                // If both the user message and assistant message have been added
+                // but no content has been received, remove both
                 if ((_streamingUserMessage!= null) && Messages.Contains(_streamingUserMessage))
                 {
                     Messages.Remove(_streamingUserMessage);
                 }
                 Messages.Remove(_streamingAssistantMessage);
             }
-            else if ((_streamingUserMessage != null) && !Messages.Contains(_streamingUserMessage))
+            else if ((_streamingAssistantMessage != null) && !Messages.Contains(_streamingAssistantMessage))
             {
+                // If only the user message has been added remove it.
+                // The assistant message doesn't get added until content is received.
                 if ((_streamingUserMessage != null) && Messages.Contains(_streamingUserMessage))
                 {
                     Messages.Remove(_streamingUserMessage);

@@ -69,14 +69,14 @@ namespace Ollama.Client.Client
                 }
 
                 var chunk = JsonSerializer.Deserialize<OllamaChatChunk>(line);
-                
+
                 if (chunk is null)
                 {
                     continue;
                 }
 
                 if (ChatChunkReceived is not null)
-                {                  
+                {
                     ChatChunkReceived?.Invoke(this, chunk);
                 }
 
