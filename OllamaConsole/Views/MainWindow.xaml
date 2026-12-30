@@ -77,7 +77,6 @@
                     <Setter Property="VerticalAlignment" 
                             Value="Center" />
                 </Style>
-
                 <Style x:Key="ModelNameStyle" 
                        TargetType="TextBlock" 
                        BasedOn="{StaticResource ComboTextBlockBase}">
@@ -86,7 +85,6 @@
                     <Setter Property="FontSize" 
                             Value="14" />
                 </Style>
-
                 <Style x:Key="ParameterStyle" 
                        TargetType="TextBlock" 
                        BasedOn="{StaticResource ComboTextBlockBase}">
@@ -97,7 +95,6 @@
                     <Setter Property="VerticalAlignment" 
                             Value="Center" />
                 </Style>
-
             </ComboBox.Resources>
             <ComboBox.ItemTemplate>
                 <DataTemplate>
@@ -164,6 +161,10 @@
                             Value="50" />
                     <Setter Property="IsEnabled" 
                             Value="{Binding Ready}" />
+                    <Setter Property="VerticalContentAlignment" 
+                            Value="Center" />
+                    <Setter Property="VerticalAlignment" 
+                            Value="Center" />
                 </Style>
             </Grid.Resources>
             <Grid.ColumnDefinitions>
@@ -171,6 +172,9 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -186,14 +190,25 @@
                        Text="Timeout (seconds):" />
             <TextBox Grid.Column="5"
                      Text="{Binding Timeout, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Button Grid.Column="7"
+                    Margin="8 4 8 4"
+                    Padding="8 4 8 4"
+                    Content="Reload Models"
+                    Command="{Binding ReloadModelsCommand}"/>
+
+            <Button Grid.Column="8"
+                    Margin="8 4 8 4"
+                    Padding="8 4 8 4"
+                    Content="Clear Chat"
+                    Command="{Binding ClearMessagesCommand}"/>
         </Grid>
         <Border Grid.Row="2"
                 BorderThickness="1"
                 BorderBrush="Gray">
 
             <ScrollViewer VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="MessagesScrollViewer_ScrollChanged"       
-                          >
+                          ScrollChanged="MessagesScrollViewer_ScrollChanged" >
                 <ItemsControl ItemsSource="{Binding Messages}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

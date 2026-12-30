@@ -20,6 +20,8 @@ namespace OllamaConsole.ViewModels
             Host = _ollamaClient.Host;
             Port = _ollamaClient.Port;
 
+            ReloadModelsCommand = new AsyncRelayCommand(ReloadModels);
+            ClearMessagesCommand = new RelayCommand(ClearMessages);
             ChatCommand = new RelayCommand(Chat);
             StartupCommand = new AsyncRelayCommand(Startup);
         }
@@ -101,6 +103,8 @@ namespace OllamaConsole.ViewModels
 
         public ICommand StartupCommand { get; }
         public ICommand ChatCommand { get; }
+        public ICommand ReloadModelsCommand { get; }
+        public ICommand ClearMessagesCommand { get; }
 
         private readonly IOllamaClient _ollamaClient;
 
@@ -217,6 +221,27 @@ namespace OllamaConsole.ViewModels
                 _streamingUserMessage = null;
                 _streamingAssistantMessage = null;
             }
+        }
+       
+        private async Task ReloadModels()
+        {
+            try
+            {
+                Busy = true;
+
+                SelectedModel = null;
+
+                await LoadModels();
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        private void ClearMessages()
+        {
+            Messages.Clear();
         }
 
         private void RemoveLastMessageAndResponseIfEmpty()
