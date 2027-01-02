@@ -26,12 +26,12 @@ namespace OllamaConsole.Models
 
                 StringBuilder builder = new();
 
-                builder.Append($"Created at {CreatedAt}\r\n");
-                if (LoadDuration is not null) builder.Append($"Load Duration: {LoadDuration / nsInMS} ms\r\n");
-                if (PromptEvalDuration is not null) builder.Append($"Prompt Eval Duration: {PromptEvalDuration / nsInMS} ms\r\n");
-                if (EvalDuration is not null) builder.Append($"Eval Duration: {EvalDuration / nsInMS} ms\r\n");
-                if (TotalDuration is not null) builder.Append($"Total Duration: {TotalDuration / nsInMS} ms\r\n");
-                if (EvalCount is not null) builder.Append($"Eval Count: {EvalCount}");
+                builder.Append($"Created at {CreatedAt}");
+                if (LoadDuration is not null) builder.Append($"\r\nLoad Duration: {LoadDuration / nsInMS} ms");
+                if (PromptEvalDuration is not null) builder.Append($"\r\nPrompt Eval Duration: {PromptEvalDuration / nsInMS} ms");
+                if (EvalDuration is not null) builder.Append($"\r\nEval Duration: {EvalDuration / nsInMS} ms");
+                if (TotalDuration is not null) builder.Append($"\r\nTotal Duration: {TotalDuration / nsInMS} ms");
+                if (EvalCount is not null) builder.Append($"\r\nEval Count: {EvalCount}");
 
                 return builder.ToString();
             }
