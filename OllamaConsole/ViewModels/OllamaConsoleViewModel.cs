@@ -12,6 +12,7 @@ namespace OllamaConsole.ViewModels
 {
     public partial class OllamaConsoleViewModel : ObservableObject
     {
+        #region Construction and Initalisation
         public OllamaConsoleViewModel(IOllamaClient ollamaClient)
         {
             _ollamaClient = ollamaClient ?? throw new ArgumentNullException(nameof(ollamaClient));
@@ -56,7 +57,9 @@ namespace OllamaConsole.ViewModels
                 }
             }
         }
+        #endregion // Construction and Initalisation
 
+        #region Public Properties
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(Ready))]
         public partial ObservableCollection<OllamaModel> Models { get; set; } = new();
@@ -78,35 +81,46 @@ namespace OllamaConsole.ViewModels
         [ObservableProperty]
         public partial string Host { get; set; }
 
+        [ObservableProperty]
+        public partial int Port { get; set; }
+
+        [ObservableProperty]
+        public partial int Timeout { get; set; }
+
+        public bool Ready => !Busy && (Models.Count > 0) && (SelectedModel != null);
+        #endregion  // Public properties
+
+        #region Commands and Events
+        public ICommand StartupCommand { get; }
+        public ICommand ChatCommand { get; }
+        public ICommand ReloadModelsCommand { get; }
+        public ICommand ClearMessagesCommand { get; }
+
+        public event EventHandler? ChatComplete;
+        #endregion Commands and Events
+
+        #region Ollama Client and sync methods
+        private readonly IOllamaClient _ollamaClient;
+
         partial void OnHostChanged(string value)
         {
             _ollamaClient.Host = value;
         }
-
-        [ObservableProperty]
-        public partial int Port { get; set; }
 
         partial void OnPortChanged(int value)
         {
             _ollamaClient.Port = value;
         }
 
-        [ObservableProperty]
-        public partial int Timeout { get; set; }
-
         partial void OnTimeoutChanged(int value)
         {
             _ollamaClient.TimeoutSeconds = value;
         }
+        #endregion // Ollama Client and sync methods
 
-        public bool Ready => !Busy && (Models.Count > 0) && (SelectedModel != null);
-
-        public ICommand StartupCommand { get; }
-        public ICommand ChatCommand { get; }
-        public ICommand ReloadModelsCommand { get; }
-        public ICommand ClearMessagesCommand { get; }
-
-        private readonly IOllamaClient _ollamaClient;
+        #region Implementation and Logic
+        private ChatMessage? _streamingUserMessage;
+        private ChatMessage? _streamingAssistantMessage;
 
         private string MessageRoleToString(MessageRole role)
         {
@@ -139,9 +153,6 @@ namespace OllamaConsole.ViewModels
 
             return messages;
         }
-
-        private ChatMessage? _streamingUserMessage;
-        private ChatMessage? _streamingAssistantMessage;
 
         private async void Chat()
         {
@@ -220,6 +231,11 @@ namespace OllamaConsole.ViewModels
                 Busy = false;
                 _streamingUserMessage = null;
                 _streamingAssistantMessage = null;
+
+                if (ChatComplete is not null)
+                {
+                    ChatComplete(this, EventArgs.Empty);
+                }
             }
         }
        
@@ -291,5 +307,6 @@ namespace OllamaConsole.ViewModels
                 }
             }
         }
+        #endregion // Implementation and Logic
     }
 }

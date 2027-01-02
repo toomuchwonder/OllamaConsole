@@ -257,11 +257,13 @@
                                            TextWrapping="Wrap" >
                                     <TextBlock.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Copy" Command="{Binding CopyCommand}" />
+                                            <MenuItem Header="Copy" 
+                                                      Command="{Binding CopyCommand}" />
                                         </ContextMenu>
                                     </TextBlock.ContextMenu>
                                     <TextBlock.ToolTip>
-                                        <ToolTip Placement="Center" HasDropShadow="True">
+                                        <ToolTip Placement="Center" 
+                                                 HasDropShadow="True">
                                             <Border Padding="8">
                                                 <TextBlock Text="{Binding Summary}" />
                                             </Border>
@@ -308,6 +310,7 @@
         <TextBox Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" 
                  Margin="5" 
                  Grid.Row="3"
+                 x:Name="InputTextBox"
                  IsEnabled="{Binding Ready}">
             <TextBox.InputBindings>
                 <KeyBinding Key="Return" 

@@ -13,6 +13,7 @@ namespace OllamaConsole
         public MainWindow()
         {
             DataContext = viewModel;
+            viewModel.ChatComplete += (sender, e) => InputTextBox.Focus();
             InitializeComponent();
         }
         private readonly OllamaConsoleViewModel viewModel = new(new OllamaClient());
